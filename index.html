@@ -39,7 +39,9 @@ small{color:var(--mut)}
   /* 결과를 돌려받을 수 있는 RED 화면 주소: Claude 아티팩트 프레임과 로컬 시험만 */
   const OK_ORIGIN = o => /^https:\/\/[0-9a-f-]{36}\.frame\.claudeusercontent\.com$/.test(o) || /^http:\/\/127\.0\.0\.1:\d+$/.test(o);
   const $ = id => document.getElementById(id);
-  const P = new URLSearchParams(location.search);
+  /* RED는 값을 # 뒤로 넘긴다(서버로 전송되지 않음). 읽은 뒤 주소창·방문기록에서 지운다. ?형식도 계속 읽는다 */
+  const P = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search);
+  if (location.hash.length > 1 || location.search) history.replaceState(null, '', location.pathname);
   const back = P.get('origin') || '', nonce = P.get('n') || '';
   const canReturn = !!(window.opener && OK_ORIGIN(back) && /^[\w-]{8,64}$/.test(nonce));
   const say = t => { $('st').textContent = t; };
