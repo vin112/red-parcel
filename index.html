@@ -106,7 +106,7 @@ small{color:var(--mut)}
   const MSG = { INVALID_KEY: '인증키가 등록되지 않았습니다', INCORRECT_KEY: '인증키와 등록 주소가 맞지 않습니다', UNAVAILABLE_KEY: '사용할 수 없는 인증키입니다', OVER_REQUEST_LIMIT: '오늘 조회 한도를 넘었습니다', TIMEOUT: '응답이 늦습니다', NETWORK: '브이월드에 연결하지 못했습니다', MULTIPLE: '같은 PNU로 여러 필지가 나왔습니다', NOT_FOUND: '필지를 찾지 못했습니다', PNU_MISMATCH: 'PNU가 맞지 않습니다' };
   const fail = (code, q) => { const m = MSG[code] || '조회에 실패했습니다'; say('실패: ' + m + ' (' + code + ')'); post({ ok: false, q, code, msg: m }); };
 
-  async function pick(c, q) {
+  async function pick(c, q, picked) {
     $('cands').innerHTML = ''; say('필지 확인 중… ' + c.addr);
     try {
       const p = await parcel(c.pnu);
@@ -116,7 +116,7 @@ small{color:var(--mut)}
       try { z = isFinite(c.x) && isFinite(c.y) ? await zones(c.x, c.y) : []; } catch (e) { zerr = e.message; }
       const at = new Date().toISOString();
       const jm = String(p.jibun || '').match(/[가-힣]+$/);
-      const res = { ok: true, q, addr: p.addr || c.addr, road: c.road || '', pnu: c.pnu, jibun: p.jibun || '', jimok: jm ? jm[0] : '', jiga: p.jiga || '', jigaYm: (p.gosi_year || '') + (p.gosi_month ? '-' + p.gosi_month : ''), zones: z, zoneNote: zerr ? '용도지역 조회 실패(' + zerr + ')' : z.length > 1 ? '여러 용도지역 겹침 · 확인 필요' : z.length ? '필지 대표점 기준' : '용도지역 미확인', source: { parcel: API + 'data (LP_PA_CBND_BUBUN)', zone: API + 'data (LT_C_UQ111~114)' }, at };
+      const res = { ok: true, q, picked: picked === true, addr: p.addr || c.addr, road: c.road || '', pnu: c.pnu, jibun: p.jibun || '', jimok: jm ? jm[0] : '', jiga: p.jiga || '', jigaYm: (p.gosi_year || '') + (p.gosi_month ? '-' + p.gosi_month : ''), zones: z, zoneNote: zerr ? '용도지역 조회 실패(' + zerr + ')' : z.length > 1 ? '여러 용도지역 겹침 · 확인 필요' : z.length ? '필지 대표점 기준' : '용도지역 미확인', source: { parcel: API + 'data (LP_PA_CBND_BUBUN)', zone: API + 'data (LT_C_UQ111~114)' }, at };
       $('res').innerHTML = '<table><tr><th>주소</th><td>' + esc(res.addr) + '</td></tr><tr><th>PNU</th><td>' + esc(res.pnu) + '</td></tr><tr><th>도로명</th><td>' + esc(res.road || '-') + '</td></tr><tr><th>지번·지목</th><td>' + esc(res.jibun) + '</td></tr><tr><th>공시지가</th><td>' + (res.jiga ? esc(Number(res.jiga).toLocaleString('ko-KR')) + '원/㎡ <small>' + esc(res.jigaYm) + ' 기준</small>' : '[미확인]') + '</td></tr><tr><th>용도지역</th><td>' + esc(z.join(', ') || '[미확인]') + ' <small>' + esc(res.zoneNote) + '</small></td></tr><tr><th>면적</th><td>[미확인] <small>토지대장 확인</small></td></tr><tr><th>조회 시각</th><td>' + esc(at) + '</td></tr></table>' +
         (canReturn ? '<button class="red" id="sendback">RED에 넣기</button> <small>누르면 이 창이 닫힙니다.</small>' : '<small>RED 화면에서 연 창이 아니어서 결과를 돌려보낼 수 없습니다.</small>');
       say('조회됨: ' + res.addr);
@@ -130,10 +130,11 @@ small{color:var(--mut)}
     try {
       const list = await search(q);
       if (!list.length) return fail('NOT_FOUND', q);
-      if (list.length === 1) return pick(list[0], q);
-      say('후보 ' + list.length + '곳: 맞는 필지를 고르세요.' + (/^(산\s*)?\d/.test(q) ? ' 동 이름을 함께 넣으면 정확해집니다(예: 답십리동 495-1).' : ''));
-      $('cands').innerHTML = list.map((c, i) => '<li><button type="button" data-i="' + i + '">' + esc(c.addr) + ' <small>' + esc(c.pnu) + '</small></button></li>').join('');
-      $('cands').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(list[+b.dataset.i], q); };
+      /* RED에서 연 창은 후보가 1곳이어도 사용자가 직접 골라야 RED에 넣을 수 있다 */
+      if (list.length === 1 && !canReturn) return pick(list[0], q);
+      say('후보 ' + list.length + '곳: 맞는 필지를 직접 고르세요.' + (/^(산\s*)?\d/.test(q) ? ' 동 이름을 함께 넣으면 정확해집니다(예: 답십리동 495-1).' : ''));
+      $('cands').innerHTML = list.map((c, i) => '<li><button type="button" data-i="' + i + '">' + esc(c.addr) + (c.road ? ' <small>(' + esc(c.road) + ')</small>' : '') + ' <small>PNU ' + esc(c.pnu) + '</small></button></li>').join('');
+      $('cands').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(list[+b.dataset.i], q, true); };
     } catch (e) { fail(e.message, q); }
   }
   $('f').addEventListener('submit', e => { e.preventDefault(); run($('q').value); });
